@@ -41,12 +41,15 @@ def extract(data: bytes) -> None:
     if DEST.exists():
         shutil.rmtree(DEST)
     DEST.mkdir(parents=True)
+    dest_real = DEST.resolve()
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tf:
         for member in tf.getmembers():
             parts = Path(member.name).parts[1:]  # strip the GitHub top-level folder
-            if not parts:
+            if not parts or any(p in ("", ".", "..") or "\\" in p or ":" in p for p in parts):
                 continue
-            target = DEST.joinpath(*parts)
+            target = DEST.joinpath(*parts).resolve()
+            if dest_real not in target.parents:
+                continue
             if member.isdir():
                 target.mkdir(parents=True, exist_ok=True)
             elif member.isfile():
